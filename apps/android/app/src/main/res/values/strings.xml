@@ -1,9 +1,10 @@
 <resources>
     <string name="app_name">Sliploom</string>
-    <string name="send_files">Send file(s)</string>
+    <string name="send_files">Send files</string>
     <string name="share_hint">Choose files here or share them to Sliploom to send over Wi-Fi.</string>
     <string name="share_hint_cable">Share one image or PDF to use debug USB, or pick one file to check.</string>
-    <string name="swipe_to_switch">Swipe to switch</string>
+    <string name="mode_receive">Receive</string>
+    <string name="mode_trusted">Trusted</string>
     <string name="pick_file">Pick files</string>
     <string name="file_selected">Ready to choose a receiver</string>
     <plurals name="selection_count">
@@ -85,7 +86,7 @@
     <string name="file_read">Nothing was sent.</string>
     <string name="byte_count">Bytes read: %1$d</string>
     <string name="sha256">SHA-256: %1$s</string>
-    <string name="receive_a_file">Receive a file</string>
+    <string name="receive_a_file">Receive files</string>
     <string name="receive_hint">Receive files from another device running Sliploom on the same Wi-Fi network.</string>
     <string name="receive_unavailable">Receiving over Wi-Fi requires Android 10 or newer.</string>
     <string name="receive_once">Receive once</string>

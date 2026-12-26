@@ -469,6 +469,7 @@ impl Card {
         };
         let card = self.clone();
         self.tasks.spawn(async move {
+            let mut last_progress = None;
             loop {
                 match rx.try_recv() {
                     Ok(outcome) => {
@@ -508,14 +509,22 @@ impl Card {
                     Err(TryRecvError::Empty) => {
                         if card.activity.get() == Activity::Transferring {
                             let bytes = progress.bytes.load(Ordering::Acquire);
+                            let connected = progress.connected.load(Ordering::Acquire);
                             #[cfg(any(target_os = "windows", all(unix, feature = "unix-mtp")))]
-                            if cable {
-                                let confirmed = progress.confirmed.load(Ordering::Acquire);
-                                if bytes > 0 || confirmed > 0 {
-                                    card.update_status(format!("Copying… {confirmed}/{total} confirmed · {} written", byte_size(bytes)));
-                                }
+                            let confirmed = progress.confirmed.load(Ordering::Acquire);
+                            #[cfg(not(any(target_os = "windows", all(unix, feature = "unix-mtp"))))]
+                            let confirmed = 0usize;
+                            let snapshot = (bytes, connected, confirmed);
+                            if last_progress == Some(snapshot) {
+                                zgx::timer::sleep(TICK).await;
+                                continue;
                             }
-                            if !cable && progress.connected.load(Ordering::Acquire) {
+                            last_progress = Some(snapshot);
+                            #[cfg(any(target_os = "windows", all(unix, feature = "unix-mtp")))]
+                            if cable && (bytes > 0 || confirmed > 0) {
+                                card.update_status(format!("Copying… {confirmed}/{total} confirmed · {} written", byte_size(bytes)));
+                            }
+                            if !cable && connected {
                                 let trusted = card.active_trusted_label.with(Option::is_some);
                                 card.update_status(if bytes == 0 && !trusted {
                                     format!("Connected · {} · check the receiver", file_count(total))
@@ -567,8 +576,33 @@ impl Card {
         let pick_file = self.clone();
         let transport = self.clone();
         let controls = self.clone();
+        let route = self.clone();
         column()
-            .gap(8.)
+            .gap(16.)
+            .child(
+                switch(
+                    move || {
+                        let step = if matches!(
+                            route.activity.get(),
+                            Activity::Transferring | Activity::Cancelling
+                        ) {
+                            2
+                        } else if route.files.with(Vec::is_empty) {
+                            0
+                        } else {
+                            1
+                        };
+                        (route.over_cable(), step)
+                    },
+                    |(cable, step), _| {
+                        crate::material::route(
+                            ["Files", if cable { "Device" } else { "Receiver" }, "Send"],
+                            step,
+                        )
+                    },
+                )
+                .display_contents(),
+            )
             .child(
                 row()
                     .gap(8.)

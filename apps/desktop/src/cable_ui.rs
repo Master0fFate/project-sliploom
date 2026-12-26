@@ -18,7 +18,7 @@ use zgx_desktop::{FileDialogs, TaskSpawner, WindowContext};
 use crate::adb::AdbBridge;
 use crate::history::History;
 use crate::material::{
-    headline, metadata, primary_action, quiet_action, receive_actions, receive_primary,
+    headline, metadata, primary_action, quiet_action, receive_actions, receive_primary, route,
 };
 #[cfg(unix)]
 use crate::settings;
@@ -419,8 +419,18 @@ impl Cable {
                     )
                     .display_contents()
                 };
+                let folder = ui.folder.clone();
+                let default = ui.default_folder.clone();
+                let steps = switch(
+                    move || folder.with(Option::is_some) || default.with(Option::is_some),
+                    |ready, _| route(["Save folder", "USB cable", "Accept"], usize::from(ready)),
+                ).display_contents();
                 let controls = column()
-                    .gap(8.)
+                    .gap(16.)
+                    .child(steps)
+                    .child(metadata(text(
+                        "Connect one Android phone with USB debugging authorized. In Sliploom on the phone, share an image or PDF over USB.",
+                    )))
                     .child(actions)
                     .child(destination_label(
                         ui.folder.clone(),
@@ -489,17 +499,23 @@ impl Cable {
         let accept = self.clone();
         let detail = prompt.bytes.map_or_else(
             || "Cable share · Size unknown".into(),
-            |bytes| format!("Cable share · {bytes} bytes"),
+            |bytes| format!("Cable share · {}", crate::byte_size(bytes)),
         );
         let no = prompt.clone();
-        column().gap(16.).child(metadata(text(detail))).child(
-            column()
-                .max_w(304.)
-                .items_center()
-                .gap(8.)
-                .child(primary_action("Accept").on_click(move || accept.decide(&prompt, true)))
-                .child(quiet_action(text("Decline")).on_click(move || decline.decide(&no, false))),
-        )
+        column()
+            .gap(16.)
+            .child(route(["Save folder", "USB cable", "Accept"], 2))
+            .child(metadata(text(detail)))
+            .child(
+                column()
+                    .max_w(304.)
+                    .items_center()
+                    .gap(8.)
+                    .child(primary_action("Accept").on_click(move || accept.decide(&prompt, true)))
+                    .child(
+                        quiet_action(text("Decline")).on_click(move || decline.decide(&no, false)),
+                    ),
+            )
     }
 }
 

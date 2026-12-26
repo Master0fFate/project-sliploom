@@ -63,6 +63,7 @@ struct Screen {
     folder_warning: Signal<String>,
     invitation: Signal<String>,
     manual_code: Signal<bool>,
+    batch: Signal<Option<(usize, usize)>>,
     history: History,
     worker: WifiWorker,
 }
@@ -208,6 +209,7 @@ impl Screen {
                     Ok(Event::Invitation(_)) => {}
                     Ok(Event::BatchStarted(count)) => {
                         total = count;
+                        screen.batch.set(Some((0, total)));
                         screen.invitation.set(String::new());
                         screen.manual_code.set(false);
                         if screen.activity.get() == Activity::Receiving {
@@ -216,6 +218,7 @@ impl Screen {
                     }
                     Ok(Event::Saved(receipt)) => {
                         saved += 1;
+                        screen.batch.set(Some((saved, total)));
                         unconfirmed += usize::from(!receipt.confirmed);
                         screen.history.record(receipt.path, receipt.bytes);
                     }
@@ -283,6 +286,7 @@ impl Screen {
         }
         self.invitation.set(String::new());
         self.manual_code.set(false);
+        self.batch.set(None);
         self.status.set(message);
         self.activity.set(Activity::Idle);
     }
@@ -319,30 +323,44 @@ fn invitation_qr(code: QrCode, max_side: Option<usize>) -> View {
     let padded_width = width + 2 * QUIET_ZONE;
     let module = max_side.map_or(4, |side| (side / padded_width).max(1)) as f32;
     let size = padded_width as f32 * module;
-    canvas(move |_| {
-        let mut drawing = Canvas::new();
+    // A code does not change until the invitation does. Combine adjacent dark
+    // modules into runs once, keeping a four-module quiet zone at integer scale.
+    let mut drawing = Canvas::new();
+    drawing.fill(
+        Path::rectangle(Rect::new(0., 0., size, size)),
+        Color(255, 255, 255, 255),
+    );
+    for (x, y, length) in qr_runs(&code) {
         drawing.fill(
-            Path::rectangle(Rect::new(0., 0., size, size)),
-            Color(255, 255, 255, 255),
+            Path::rectangle(Rect::new(
+                (x + QUIET_ZONE) as f32 * module,
+                (y + QUIET_ZONE) as f32 * module,
+                length as f32 * module,
+                module,
+            )),
+            Color(0, 0, 0, 255),
         );
-        for y in 0..width {
-            for x in 0..width {
-                if code[(x, y)] == QrColor::Dark {
-                    drawing.fill(
-                        Path::rectangle(Rect::new(
-                            (x + QUIET_ZONE) as f32 * module,
-                            (y + QUIET_ZONE) as f32 * module,
-                            module,
-                            module,
-                        )),
-                        Color(0, 0, 0, 255),
-                    );
-                }
+    }
+    canvas(move |_| drawing.clone()).size(size, size)
+}
+
+fn qr_runs(code: &QrCode) -> Vec<(usize, usize, usize)> {
+    let mut runs = Vec::new();
+    for y in 0..code.width() {
+        let mut x = 0;
+        while x < code.width() {
+            if code[(x, y)] == QrColor::Light {
+                x += 1;
+                continue;
             }
+            let start = x;
+            while x < code.width() && code[(x, y)] == QrColor::Dark {
+                x += 1;
+            }
+            runs.push((start, y, x - start));
         }
-        drawing
-    })
-    .size(size, size)
+    }
+    runs
 }
 
 async fn pick_destination(
@@ -401,10 +419,11 @@ async fn pick_destination(
 fn destination_label(folder: Signal<Option<PathBuf>>, default: Signal<Option<PathBuf>>) -> View {
     metadata(text_signal(move || {
         folder.get().or_else(|| default.get()).map_or_else(
-            || "No folder selected".into(),
-            |path| path.display().to_string(),
+            || "No destination selected".into(),
+            |path| format!("Save to  ·  {}", path.display()),
         )
     }))
+    .text_wrap(false)
     .truncate()
 }
 
@@ -483,22 +502,36 @@ fn wifi_view(
         },
     )
     .display_contents();
-    let destination = screen.clone();
-    let folder_label = metadata(text_signal(move || {
-        if destination.activity.get() == Activity::PickingFolder {
-            return "Choosing save folder…".into();
-        }
-        destination
-            .folder
-            .get()
-            .or_else(|| destination.default_folder.get())
-            .map_or_else(
-                || "Save folder required".into(),
-                |path| path.display().to_string(),
-            )
-    }))
-    .text_wrap(false)
-    .truncate();
+    let folder_label = destination_label(screen.folder.clone(), screen.default_folder.clone());
+    let setup = screen.clone();
+    let route = switch(
+        move || {
+            if setup.batch.get().is_some() {
+                2
+            } else if setup.has_save_folder() {
+                1
+            } else {
+                0
+            }
+        },
+        |step, _| material::route(["Save folder", "Invitation", "Receive"], step),
+    )
+    .display_contents();
+    let hint = screen.clone();
+    let help = switch(
+        move || (hint.has_save_folder(), hint.activity.get()),
+        |state, _| match state {
+            (false, Activity::Idle) => metadata(text(
+                "Choose a save folder, then connect both devices to the same Wi-Fi network.",
+            )),
+            (true, Activity::Idle) => metadata(text(
+                "Create a one-time code for a sender on the same Wi-Fi network. Share it only with that sender.",
+            )),
+            (_, Activity::PickingFolder) => metadata(text("Choosing save folder…")),
+            _ => div().hidden(),
+        },
+    ).display_contents();
+    let batch = screen.batch.clone();
     let code = wifi_code(screen.invitation.clone());
     let code_controls = wifi_code_controls(screen.invitation.clone(), screen.manual_code.clone());
     let controls = column()
@@ -509,8 +542,14 @@ fn wifi_view(
         .child(folder_label)
         .child(code_controls);
     column()
-        .gap(8.)
+        .gap(16.)
+        .child(route)
+        .child(help)
         .child(action_row)
+        .child_when(
+            move || batch.get(),
+            |(saved, total), _| material::saved_progress(saved, total),
+        )
         .child(row().gap(16.).items_start().child(controls).child(code))
         .child(inline_status(screen.status))
         .child(inline_status(screen.folder_warning))
@@ -541,7 +580,7 @@ fn wifi_code(invitation: Signal<String>) -> View {
                 return div().hidden();
             }
             match invitation.with(|value| QrCode::new(value.as_bytes())) {
-                Ok(code) => invitation_qr(code, None).shrink_0(),
+                Ok(code) => invitation_qr(code, Some(244)).shrink_0(),
                 Err(_) => metadata(text("QR unavailable. Use the manual code.")).w(184.),
             }
         },
@@ -706,6 +745,7 @@ fn receive_screen(
     let send = send_ui::Card::new(cx, send_worker, trusted.clone());
     let runtime = &cx.ui.runtime;
     let wifi = runtime.signal(!cfg!(target_os = "windows"));
+    let dashboard_offset = runtime.signal(0.);
     let sending = runtime.signal(false);
     let history = History::new(cx);
     let trusted_trigger = if TRUSTED_DEVICES {
@@ -726,6 +766,7 @@ fn receive_screen(
         }),
         invitation: runtime.signal(String::new()),
         manual_code: runtime.signal(false),
+        batch: runtime.signal(None),
         history: history.clone(),
         worker: wifi_worker,
     };
@@ -907,13 +948,23 @@ fn receive_screen(
     cx.render(
         backdrop(glass, themes.clone())
             .child(titlebar::view(cx, trusted_trigger, status))
-            .child(dashboard::view(
-                themes,
-                heading,
-                content,
-                history.view(),
-                mode_controls.child(mode_switch),
-            ))
+            .child(
+                scroll(dashboard_offset)
+                    .grow()
+                    .min_h(0.)
+                    .w_full()
+                    .scrollbar(true)
+                    .child(
+                        dashboard::view(
+                            themes,
+                            heading,
+                            content,
+                            history.view(),
+                            mode_controls.child(mode_switch),
+                        )
+                        .shrink_0(),
+                    ),
+            )
             .child(toast),
     );
 }
@@ -937,8 +988,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .font(material::roboto()?)
         .window(WindowOptions {
             title: APP_NAME.into(),
-            width: 860.,
-            height: 400.,
+            width: 1000.,
+            height: 520.,
             min_size: Some((824., 400.)),
             titlebar: Titlebar::Hidden,
             transparent: acrylic::transparent_window(),
@@ -960,4 +1011,44 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     workers.shutdown();
     trust_workers.shutdown();
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn runs_cover_exactly_the_dark_qr_modules() {
+        for len in [1, 120, 512] {
+            let code = QrCode::new(vec![b'x'; len]).unwrap();
+            let side = code.width();
+            let mut pixels = vec![false; side * side];
+            let runs = qr_runs(&code);
+            for &(x, y, width) in &runs {
+                assert!(width > 0 && x + width <= side);
+                assert!(x == 0 || code[(x - 1, y)] == QrColor::Light);
+                assert!(x + width == side || code[(x + width, y)] == QrColor::Light);
+                for dx in x..x + width {
+                    assert!(!pixels[y * side + dx]);
+                    pixels[y * side + dx] = true;
+                }
+            }
+            for y in 0..side {
+                for x in 0..side {
+                    assert_eq!(pixels[y * side + x], code[(x, y)] == QrColor::Dark);
+                }
+            }
+            assert!(runs.len() < pixels.iter().filter(|&&dark| dark).count());
+        }
+    }
+
+    #[test]
+    fn progress_labels_use_consistent_binary_units() {
+        assert_eq!(file_count(0), "0 files");
+        assert_eq!(file_count(1), "1 file");
+        assert_eq!(file_count(32), "32 files");
+        assert_eq!(byte_size(1023), "1023 B");
+        assert_eq!(byte_size(1536), "1.5 KiB");
+        assert_eq!(byte_size(64 * 1024 * 1024), "64.0 MiB");
+    }
 }

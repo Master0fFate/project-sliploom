@@ -2,7 +2,6 @@ package org.projectseam.android
 
 import android.content.Context
 import android.os.Build
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,9 +30,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -344,7 +344,10 @@ internal fun ReceiveSheet(
                 }
                 is ReceivePhase.Receiving -> {
                     ReceiveStatus(stringResource(R.string.receive_batch_receiving))
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    LinearProgressIndicator(
+                        progress = { phase.saved.toFloat() / phase.count.coerceAtLeast(1) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     SliploomDetail(stringResource(R.string.receive_batch_saved_count, phase.saved, phase.count))
                     SliploomDetail(stringResource(R.string.bytes_received, phase.bytes))
                 }
@@ -408,14 +411,29 @@ private fun ReceivedFileRow(file: ReceivedFile, onOpen: (ReceivedFile) -> Unit, 
 @Composable
 private fun InviteQr(qr: BitMatrix, modifier: Modifier) {
     val label = stringResource(R.string.receive_qr_description)
-    Canvas(modifier.widthIn(max = 248.dp).fillMaxWidth().aspectRatio(1f).background(Color.White)
-        .semantics { contentDescription = label }) {
-        val module = floor(size.minDimension / qr.width)
-        val start = floor((size.minDimension - module * qr.width) / 2f)
-        for (y in 0 until qr.height) {
-            for (x in 0 until qr.width) {
-                if (qr[x, y]) drawRect(Color.Black, Offset(start + x * module, start + y * module), Size(module, module))
-            }
-        }
-    }
+    Box(
+        modifier.widthIn(max = 248.dp).fillMaxWidth().aspectRatio(1f).background(Color.White)
+            .semantics { contentDescription = label }
+            .drawWithCache {
+                // ZXing includes the quiet zone. Keep its edges on integer pixels
+                // and reuse one path between frames of this invitation.
+                val module = floor(size.minDimension / qr.width)
+                val start = floor((size.minDimension - module * qr.width) / 2f)
+                val path = Path()
+                for (y in 0 until qr.height) {
+                    var x = 0
+                    while (x < qr.width) {
+                        if (!qr[x, y]) {
+                            x++
+                            continue
+                        }
+                        val left = x
+                        while (x < qr.width && qr[x, y]) x++
+                        val top = start + y * module
+                        path.addRect(Rect(start + left * module, top, start + x * module, top + module))
+                    }
+                }
+                onDrawBehind { drawPath(path, Color.Black) }
+            },
+    )
 }
