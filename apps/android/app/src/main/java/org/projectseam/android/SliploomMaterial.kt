@@ -27,8 +27,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -49,9 +47,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -61,7 +63,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
@@ -74,42 +75,35 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 
-internal val SliploomControlShape = RoundedCornerShape(8.dp)
-private val PaneShape = RoundedCornerShape(16.dp)
-private val Ink = Color(0xFF10151C)
-private val Paper = Color(0xFFF4F7FC)
+internal val SliploomControlShape = RoundedCornerShape(12.dp)
+private val PaneShape = RoundedCornerShape(24.dp)
+private val Ink = Color(0xFF101010)
+private val Paper = Color(0xFFFAFAFA)
 private val DarkColors = darkColorScheme(
     background = Ink,
     onBackground = Paper,
-    surface = Color(0xFF1A222D),
-    surfaceContainerLow = Color(0xFF1A222D),
-    surfaceContainerHigh = Color(0xFF2D3847),
+    surface = Color(0xFF202020),
+    surfaceContainerHigh = Color(0xFF3B3B3B),
     onSurface = Paper,
-    onSurfaceVariant = Color(0xFFB3C0D1),
-    primary = Color(0xFFFFB56A),
-    onPrimary = Ink,
-    secondary = Color(0xFFB3C0D1),
-    secondaryContainer = Color(0xFF2D3847),
-    onSecondaryContainer = Paper,
-    outline = Color(0xFF8594A8),
-    outlineVariant = Color(0xFF38465A),
+    onSurfaceVariant = Color(0xFFBDBDBD),
+    primary = Color.White,
+    onPrimary = Color.Black,
+    outline = Color(0xFF808080),
+    outlineVariant = Color(0xFF575757),
 )
 private val LightColors = lightColorScheme(
     background = Paper,
     onBackground = Ink,
     surface = Color.White,
-    surfaceContainerLow = Color.White,
-    surfaceContainerHigh = Color(0xFFE4EAF1),
+    surfaceContainerHigh = Color(0xFFE9E9E9),
     onSurface = Ink,
-    onSurfaceVariant = Color(0xFF48586B),
-    primary = Color(0xFF934600),
+    onSurfaceVariant = Color(0xFF505050),
+    primary = Color.Black,
     onPrimary = Color.White,
-    secondary = Color(0xFF48586B),
-    secondaryContainer = Color(0xFFE4EAF1),
-    onSecondaryContainer = Ink,
-    outline = Color(0xFF667588),
-    outlineVariant = Color(0xFFC9D2DF),
+    outline = Color(0xFF777777),
+    outlineVariant = Color(0xFFB7B7B7),
 )
 private val SliploomTypography = Typography(
     headlineMedium = TextStyle(
@@ -129,22 +123,44 @@ internal fun SliploomMaterial(overlay: @Composable () -> Unit, content: @Composa
     val dark = isSystemInDarkTheme()
     val themeContrast = Build.VERSION.SDK_INT >= 34 && raisedThemeContrast()
     val highContrastText = Build.VERSION.SDK_INT >= 36 && highContrastText()
+    val opaque = themeContrast || highContrastText
     val colors = if (dark) DarkColors else LightColors
-    val borderColor = if (themeContrast || highContrastText) colors.onSurface else colors.outlineVariant
-    val pane = Modifier.clip(PaneShape).background(colors.surface).border(1.dp, borderColor, PaneShape)
+    val pane = if (opaque) {
+        Modifier.background(colors.surface, PaneShape).border(1.dp, colors.outline, PaneShape)
+    } else {
+        val fill = if (dark) Color(0xBD262626) else Color(0xD9FFFFFF)
+        val rim = remember(dark) {
+            Brush.verticalGradient(
+                0f to if (dark) Color(0xFF777777) else Color.White,
+                0.42f to if (dark) Color(0xFF474747) else Color(0xFFE2E2E2),
+                1f to if (dark) Color(0xFF393939) else Color(0xFFD0D0D0),
+            )
+        }
+        Modifier.shadow(12.dp, PaneShape).background(fill, PaneShape).border(1.dp, rim, PaneShape)
+    }.clip(PaneShape)
     MaterialTheme(colorScheme = colors, typography = SliploomTypography) {
         Surface(modifier = Modifier.fillMaxSize(), color = colors.background) {
+            val backlight = when {
+                opaque -> Modifier
+                else -> Modifier.drawWithCache {
+                    val brush = Brush.radialGradient(
+                        colors = listOf(if (dark) Color(0xFF353535) else Color(0xFFE1E1E1), colors.background),
+                        center = Offset(size.width * 0.5f, size.height * 0.5f),
+                        radius = size.maxDimension.coerceAtLeast(1f) * 0.53f,
+                    )
+                    onDrawBehind { drawRect(brush) }
+                }
+            }
             BoxWithConstraints(
-                modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(vertical = 8.dp),
+                modifier = Modifier.fillMaxSize().then(backlight).safeDrawingPadding().padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                val showWordmark = maxHeight >= 360.dp
                 Column(
-                    modifier = Modifier.widthIn(max = 528.dp).fillMaxWidth().height(minOf(maxHeight, 620.dp)),
+                    modifier = Modifier.widthIn(max = 528.dp).fillMaxWidth().height(minOf(maxHeight, 424.dp)),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (showWordmark) SliploomWordmark()
+                    SliploomWordmark()
                     content(pane)
                 }
             }
@@ -163,46 +179,11 @@ internal fun ColumnScope.TransferModePager(
     isPageActive: (Int) -> Boolean,
     content: @Composable (Int) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val modes = listOf(R.string.send, R.string.mode_receive, R.string.mode_trusted)
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        modes.forEachIndexed { index, label ->
-            val selected = pager.settledPage == index
-            Box(
-                modifier = Modifier.weight(1f)
-                    .clip(SliploomControlShape)
-                    .background(if (selected) colors.secondaryContainer else Color.Transparent)
-                    .selectable(
-                        selected = selected,
-                        enabled = canSwitch,
-                        role = Role.Tab,
-                        onClick = {
-                            if (canSwitch && !selected && isPageActive(pager.settledPage)) {
-                                pager.requestScrollToPage(index)
-                            }
-                        },
-                    )
-                    .heightIn(min = 48.dp)
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(label),
-                    color = if (selected) colors.primary else colors.onSurfaceVariant,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        }
-    }
     HorizontalPager(
         state = pager,
         modifier = Modifier.fillMaxWidth().weight(1f),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-        pageSpacing = 16.dp,
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+        pageSpacing = 24.dp,
         beyondViewportPageCount = 1,
         userScrollEnabled = canSwitch,
     ) { page ->
@@ -215,12 +196,41 @@ internal fun ColumnScope.TransferModePager(
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().then(pane).padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                        modifier = Modifier.fillMaxWidth().then(pane).padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(24.dp),
                     ) { content(page) }
                 }
             }
         }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val selected = MaterialTheme.colorScheme.onSurface
+        val unselected = MaterialTheme.colorScheme.outline
+        repeat(pager.pageCount) { dot ->
+            Canvas(Modifier.size(6.dp)) {
+                val stroke = 1.dp.toPx()
+                val position = pager.currentPage + pager.currentPageOffsetFraction
+                val active = (1f - abs(position - dot)).coerceIn(0f, 1f)
+                drawCircle(
+                    unselected,
+                    radius = (size.minDimension - stroke) / 2,
+                    alpha = 1f - active,
+                    style = Stroke(stroke),
+                )
+                drawCircle(selected, alpha = active)
+            }
+        }
+        val cue = if (canSwitch) Modifier else Modifier.alpha(0f).clearAndSetSemantics { hideFromAccessibility() }
+        Text(
+            stringResource(R.string.swipe_to_switch),
+            modifier = cue,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
@@ -281,7 +291,7 @@ private fun PeerSizedText(text: String, peerText: String?, label: @Composable (S
 
 @Composable
 private fun SliploomWordmark() {
-    val ink = MaterialTheme.colorScheme.primary
+    val ink = MaterialTheme.colorScheme.onBackground
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -303,10 +313,10 @@ private fun SliploomWordmark() {
             drawLine(ink, Offset(size.width * 0.68f, top), Offset(end, top), stroke, StrokeCap.Round)
         }
         Text(
-            text = stringResource(R.string.app_name),
+            text = stringResource(R.string.app_name).uppercase(),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 18.sp,
+            letterSpacing = 2.sp,
         )
     }
 }

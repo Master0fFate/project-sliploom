@@ -424,13 +424,11 @@ impl Cable {
                 let steps = switch(
                     move || folder.with(Option::is_some) || default.with(Option::is_some),
                     |ready, _| route(["Save folder", "USB cable", "Accept"], usize::from(ready)),
-                ).display_contents();
+                )
+                .display_contents();
                 let controls = column()
-                    .gap(16.)
+                    .gap(8.)
                     .child(steps)
-                    .child(metadata(text(
-                        "Connect one Android phone with USB debugging authorized. In Sliploom on the phone, share an image or PDF over USB.",
-                    )))
                     .child(actions)
                     .child(destination_label(
                         ui.folder.clone(),
@@ -499,7 +497,7 @@ impl Cable {
         let accept = self.clone();
         let detail = prompt.bytes.map_or_else(
             || "Cable share · Size unknown".into(),
-            |bytes| format!("Cable share · {}", crate::byte_size(bytes)),
+            |bytes| format!("Cable share · {bytes} bytes"),
         );
         let no = prompt.clone();
         column()

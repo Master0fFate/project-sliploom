@@ -6,7 +6,7 @@ use zgx::theme::Themes;
 
 use crate::material::pane;
 
-const FRAME_WIDTH: f32 = 1120.;
+const FRAME_WIDTH: f32 = 960.;
 
 pub(crate) fn view(
     themes: Rc<Themes>,
@@ -16,7 +16,7 @@ pub(crate) fn view(
     mode_switch: View,
 ) -> View {
     let receiver = column()
-        .gap(20.)
+        .gap(12.)
         .child(
             row()
                 .gap(8.)
@@ -39,6 +39,6 @@ pub(crate) fn view(
                 .gap(20.)
                 .items_start()
                 .child(pane(receiver, themes).min_w(0.).flex_basis(480.).grow())
-                .child(column().min_w(0.).flex_basis(280.).pt(20.).child(history)),
+                .child(column().min_w(0.).flex_basis(272.).pt(20.).child(history)),
         )
 }

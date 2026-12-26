@@ -2,7 +2,7 @@
 
 ## Public release
 
-In **Actions**, open the [release workflow](../.github/workflows/release.yml) and select **Run workflow** on the default branch, `main`. Enter `1.2.0` for `version` (no `v` prefix). The workflow runs build checks and reusable native desktop packaging on the same commit, builds and verifies the signed APK, and checks all four SHA-256 sidecars against their packages. If these checks pass, it publishes the four packages and four sidecars to [GitHub Releases](https://github.com/Master0fFate/project-sliploom/releases) as `Sliploom v1.2.0` and marks it as latest.
+In **Actions**, open the [release workflow](../.github/workflows/release.yml) and select **Run workflow** on the default branch, `main`. Enter `1.2.1` for `version` (no `v` prefix). The workflow runs build checks and reusable native desktop packaging on the same commit, builds and verifies the signed APK, and checks all four SHA-256 sidecars against their packages. If these checks pass, it publishes the four packages and four sidecars to [GitHub Releases](https://github.com/Master0fFate/project-sliploom/releases) as `Sliploom v1.2.1` and marks it as latest.
 
 | Asset | Target |
 | --- | --- |
@@ -26,7 +26,7 @@ In repository **Settings → Environments**, create `android-release` and restri
 
 Set the environment variable `ANDROID_RELEASE_CERT_SHA256` to the public SHA-256 fingerprint of the release signing certificate, in lowercase without colons. Use a durable, securely backed-up release key for future updates. Never share the keystore or its credentials in chat or commit them to the repository.
 
-The signed Android release has package ID `org.projectseam.android`, `versionName` `1.2.0`, and `versionCode` `10`. Android requires the same signer for an in-place upgrade. A prior debug or differently signed install cannot be upgraded in place with this APK; uninstalling it may delete app data.
+The signed Android release has package ID `org.projectseam.android`, `versionName` `1.2.1`, and `versionCode` `11`. Android requires the same signer for an in-place upgrade. A prior debug or differently signed install cannot be upgraded in place with this APK; uninstalling it may delete app data.
 
 ## Build checks and desktop candidates
 

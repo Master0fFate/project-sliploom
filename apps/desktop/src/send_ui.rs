@@ -578,7 +578,7 @@ impl Card {
         let controls = self.clone();
         let route = self.clone();
         column()
-            .gap(16.)
+            .gap(8.)
             .child(
                 switch(
                     move || {

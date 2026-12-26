@@ -419,11 +419,10 @@ async fn pick_destination(
 fn destination_label(folder: Signal<Option<PathBuf>>, default: Signal<Option<PathBuf>>) -> View {
     metadata(text_signal(move || {
         folder.get().or_else(|| default.get()).map_or_else(
-            || "No destination selected".into(),
-            |path| format!("Save to  ·  {}", path.display()),
+            || "No folder selected".into(),
+            |path| path.display().to_string(),
         )
     }))
-    .text_wrap(false)
     .truncate()
 }
 
@@ -502,7 +501,22 @@ fn wifi_view(
         },
     )
     .display_contents();
-    let folder_label = destination_label(screen.folder.clone(), screen.default_folder.clone());
+    let destination = screen.clone();
+    let folder_label = metadata(text_signal(move || {
+        if destination.activity.get() == Activity::PickingFolder {
+            return "Choosing save folder…".into();
+        }
+        destination
+            .folder
+            .get()
+            .or_else(|| destination.default_folder.get())
+            .map_or_else(
+                || "Save folder required".into(),
+                |path| path.display().to_string(),
+            )
+    }))
+    .text_wrap(false)
+    .truncate();
     let setup = screen.clone();
     let route = switch(
         move || {
@@ -517,20 +531,6 @@ fn wifi_view(
         |step, _| material::route(["Save folder", "Invitation", "Receive"], step),
     )
     .display_contents();
-    let hint = screen.clone();
-    let help = switch(
-        move || (hint.has_save_folder(), hint.activity.get()),
-        |state, _| match state {
-            (false, Activity::Idle) => metadata(text(
-                "Choose a save folder, then connect both devices to the same Wi-Fi network.",
-            )),
-            (true, Activity::Idle) => metadata(text(
-                "Create a one-time code for a sender on the same Wi-Fi network. Share it only with that sender.",
-            )),
-            (_, Activity::PickingFolder) => metadata(text("Choosing save folder…")),
-            _ => div().hidden(),
-        },
-    ).display_contents();
     let batch = screen.batch.clone();
     let code = wifi_code(screen.invitation.clone());
     let code_controls = wifi_code_controls(screen.invitation.clone(), screen.manual_code.clone());
@@ -542,9 +542,8 @@ fn wifi_view(
         .child(folder_label)
         .child(code_controls);
     column()
-        .gap(16.)
+        .gap(8.)
         .child(route)
-        .child(help)
         .child(action_row)
         .child_when(
             move || batch.get(),
@@ -988,8 +987,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .font(material::roboto()?)
         .window(WindowOptions {
             title: APP_NAME.into(),
-            width: 1000.,
-            height: 520.,
+            width: 860.,
+            height: 400.,
             min_size: Some((824., 400.)),
             titlebar: Titlebar::Hidden,
             transparent: acrylic::transparent_window(),

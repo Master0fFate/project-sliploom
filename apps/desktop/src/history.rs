@@ -181,7 +181,6 @@ impl History {
     pub(crate) fn view(&self) -> View {
         let offset = self.0.runtime.signal(0.);
         let empty = self.0.rows.clone();
-        let count = self.0.rows.clone();
         let rows = self.0.rows.clone();
         let ui = self.clone();
         let message = self.0.message.clone();
@@ -193,9 +192,7 @@ impl History {
             .w_full()
             .gap(12.)
             .child(
-                text_signal(move || count.with(|rows| {
-                    if rows.is_empty() { "Recent files".into() } else { format!("Recent files  ·  {}", rows.len()) }
-                }))
+                text("Recent files")
                     .heading(2)
                     .text_size(20.)
                     .font_weight(500)
@@ -214,9 +211,7 @@ impl History {
                             .w_full()
                             .child_when(
                                 move || empty.with(Vec::is_empty).then_some(()),
-                                |(), _| column().gap(8.).child(
-                    text("Nothing received yet").text_size(16.).text_color(Color(244,247,252,255))
-                ).child(metadata(text("Files saved during this session appear here. Use Open folder to find them on disk."))),
+                                |(), _| metadata(text("Files you receive appear here")),
                             )
                             .child(keyed(move || rows.get(), move |receipt, _| ui.row(receipt))),
                     ),
@@ -267,7 +262,7 @@ impl History {
                             .tooltip(name.to_string()),
                     )
                     .child(
-                        metadata(text(crate::byte_size(receipt.bytes)))
+                        metadata(text(file_size(receipt.bytes)))
                             .accessible_label(format!("{} bytes", receipt.bytes))
                             .font_features(zgx::text_layout::FontFeatures::new([(*b"tnum", 1)]))
                             .text_wrap(false)
@@ -280,6 +275,18 @@ impl History {
                     .on_click(move || ui.request_open(path.clone())),
             )
     }
+}
+
+fn file_size(bytes: u64) -> String {
+    if bytes < 1_000 {
+        return format!("{bytes} B");
+    }
+    let (unit, base) = if bytes >= 1_000_000 {
+        ("MB", 1_000_000.)
+    } else {
+        ("KB", 1_000.)
+    };
+    format!("{:.1} {unit}", bytes as f64 / base)
 }
 
 fn regular_file(path: &Path) -> bool {

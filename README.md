@@ -2,9 +2,9 @@
 
 Transfer files directly between devices on the same local network, without an account or cloud service.
 
-![Sliploom on Linux with four received files and their sizes](docs/images/desktop.png)
+![Sliploom desktop with the Wi-Fi transfer timeline and recent files](docs/images/desktop.png)
 
-Use **Send**, **Receive** or **Trusted** on Android. On desktop, follow the highlighted step to choose files, connect and transfer. The progress bar counts saved files. **Recent files** shows up to 40 files from the current session.
+On desktop, follow the highlighted step to choose files, connect and transfer. The progress bar counts saved files. **Recent files** shows up to 40 files from the current session.
 
 ## Send and receive batches over Wi-Fi
 
@@ -17,8 +17,8 @@ Use **Send**, **Receive** or **Trusted** on Android. On desktop, follow the high
 ### Android
 
 - **Install:** Open the signed [sliploom-android.apk](https://github.com/Master0fFate/project-sliploom/releases/latest/download/sliploom-android.apk). If prompted, allow APK installs from the app you opened it with. Wi-Fi sending and receiving require **Android 10 or later**.
-- **Receive:** Tap **Receive** or swipe to **Receive files**, tap **Receive once**, and keep the sheet open until the batch finishes. To share the text code, tap **Show Wi-Fi code**. Find transfers in **Received files** and use **Save copy** to export a file.
-- **Send:** In **Send files**, tap **Pick files**, or use **Share → Sliploom** from another app. Tap **Scan QR** to scan the receiver’s invitation, or **Enter code** to enter its **Wi-Fi code**. Check the destination, then tap **Send**.
+- **Receive:** Swipe to **Receive a file**, tap **Receive once**, and keep the sheet open until the batch finishes. To share the text code, tap **Show Wi-Fi code**. Find transfers in **Received files** and use **Save copy** to export a file.
+- **Send:** In **Send file(s)**, tap **Pick files**, or use **Share → Sliploom** from another app. Tap **Scan QR** to scan the receiver’s invitation, or **Enter code** to enter its **Wi-Fi code**. Check the destination, then tap **Send**.
 
 Android requires the same signing key for an in-place upgrade of `org.projectseam.android`. A debug or differently signed build cannot be upgraded in place with the release APK. Removing the existing app may delete its data.
 
@@ -59,14 +59,14 @@ See [how to verify downloads](docs/RELEASE_PIPELINE.md#verify-downloads). A matc
 
 ## USB on macOS and Ubuntu
 
-The v1.2.0 macOS Apple silicon and Ubuntu 24.04 x64 packages include both cable modes. Native macOS and Ubuntu USB transfers have not been validated on hardware.
+The v1.2.1 macOS Apple silicon and Ubuntu 24.04 x64 packages include both cable modes. Native macOS and Ubuntu USB transfers have not been validated on hardware.
 
 - **Android → desktop (ADB):** Install Android SDK Platform Tools and run `adb start-server`. Connect one phone and authorize USB debugging. In Sliploom, select **Use cable instead** and choose an existing save folder. On Android, select one image or PDF and tap **Use debug USB (image or PDF)**, then accept the transfer on the desktop. This direction does not use Wi-Fi.
 - **Desktop → Android (MTP):** Unlock the phone, set its USB mode to **File transfer**, and select **Send → Use cable instead**. This experimental mode checks the new file’s name and size on the phone, not its contents. If a transfer is unconfirmed, check **Downloads** before retrying.
 
 ## USB on Windows
 
-Windows USB support is unchanged in v1.2.0. USB is not needed for Wi-Fi **Receive once**.
+Windows USB support is unchanged in v1.2.1. USB is not needed for Wi-Fi **Receive once**.
 
 - **Android → Windows (ADB):** Install Android SDK Platform Tools on Windows, connect with a USB data cable, and make sure USB debugging is authorized for that PC. Keep Sliploom open in cable receive mode. On Android, select one image or PDF and choose **Use debug USB (image or PDF)**. Windows asks you to **Accept** or **Decline** before any file content is sent. There is no QR code or automatic Wi-Fi fallback.
 - **Windows → Android (MTP):** Unlock the phone, set its USB mode to **File transfer**, and select **Send → Use cable instead** on Windows. Check the detected phone, then choose and send files. The Wi-Fi batch limits also apply here. Files go to Android’s **Downloads** folder; a name conflict stops the copy rather than overwriting a file. This direction does not require Sliploom on Android, USB debugging, Wi-Fi, or a QR code.
@@ -75,7 +75,7 @@ Windows uses the same save folder for cable, Wi-Fi, and trusted receive. If it b
 
 ## Trusted Devices
 
-Trusted Devices is included by default in the v1.2.0 Windows x64, macOS Apple silicon, and Ubuntu 24.04 x64 packages; trusted receive is off until you explicitly enable it. On macOS and Ubuntu, choose a save folder first and use a current peer build that recognizes macOS and Linux peers.
+Trusted Devices is included by default in the v1.2.1 Windows x64, macOS Apple silicon, and Ubuntu 24.04 x64 packages; trusted receive is off until you explicitly enable it. On macOS and Ubuntu, choose a save folder first and use a current peer build that recognizes macOS and Linux peers.
 
 Open **Trusted devices** on both devices. On desktop, select **Show pairing QR**; on Android, select **Scan QR**. Compare the verification codes and confirm only if they match. Turn on **Allow trusted receive** on the desktop to accept transfers from paired devices. You do not need to pair for Wi-Fi **Receive once**.
 
